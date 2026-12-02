@@ -35,9 +35,18 @@ export const Config = Schema?.object?.({
     .description('监视 Settings → Models，自动写入思考档位和视觉能力'),
   piAiDataDir: Schema.string().default('')
     .description('pi-ai 目录数据路径；自动查找失败时再填'),
+  writeRouteDefaults: Schema.boolean().default(false)
+    .description('同时补 route 级 defaultInput / defaultMaxTokens / defaultContextWindow（能力扩展）'),
+  thinkingBudgets: Schema.boolean().default(false)
+    .description('为支持思考预算的路由写 thinkingBudgets 档位预算表（能力扩展）'),
 });
 
-const DEFAULTS = { autoFill: true, piAiDataDir: '' };
+const DEFAULTS = {
+  autoFill: true,
+  piAiDataDir: '',
+  writeRouteDefaults: false,
+  thinkingBudgets: false,
+};
 
 function nsName(ns) {
   if (ns == null) return '';
@@ -250,6 +259,9 @@ export async function syncOnce(ctx, config, reason, api = dshApi(ctx), runtime =
     catalogEntries: entries,
     gateways,
     defaultEffort: DEFAULT_ROUTE_EFFORT,
+    // 能力扩展开关（默认关闭，保持 0.11.0 的既有写入面）。
+    writeRouteDefaults: config?.writeRouteDefaults === true,
+    thinkingBudgets: config?.thinkingBudgets === true,
   });
 
   const trimmed = trimProviders(planned.providers, caps);
@@ -349,6 +361,13 @@ export function apply(ctx, config = {}) {
   };
 
   ctx.on?.('ready', () => run('ready', true));
+  // dsh 0.2.x 的 settings 服务只发 settings/document-updated(ns, revision)；
+  // 0.1.x 发的是 settings/updated(ns, next)。两个都接，按 ns 过滤。
+  // document-updated 的载荷是 (id, revision)，没有值 —— syncOnce 会自己 describe 读。
+  ctx.on?.('settings/document-updated', (ns) => {
+    if (nsName(ns) !== NS) return;
+    run('settings/document-updated');
+  });
   ctx.on?.('settings/updated', (ns, next) => {
     if (nsName(ns) !== NS) return;
     if (lastWritten && next?.providers && JSON.stringify(next.providers) === lastWritten) return;

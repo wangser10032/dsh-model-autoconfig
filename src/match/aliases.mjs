@@ -44,6 +44,13 @@ export const MODEL_ALIASES = {
   // ── pi-ai kimi-coding 目录短 id ──────────────────────────────
   'k3': 'kimi-k3',
   'k3-256k': 'kimi-k3',
+  'k3.1-pro': 'kimi-k3.1-pro',
+  'k3.1-pro-highspeed': 'kimi-k3.1-pro',
   'kimi-for-coding': 'kimi-k2.7-code',
   'kimi-for-coding-highspeed': 'kimi-k2.7-code',
+
+  // ── pi-ai mistral 托管第三方短 id ─────────────────────────────
+  'zai-glm-5-2': 'glm-5.2',
+  'zai-glm-5-3': 'glm-5.3',
+  'zai-glm-5-3-flash': 'glm-5.3-flash',
 };

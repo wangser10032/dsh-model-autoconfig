@@ -291,13 +291,14 @@ test('平台变体后缀：前缀型规则维持原有命中路径，不被新�
  * reasoning 但不含 reasoning_effort —— 即开关式思考，与 plus 同型。
  */
 
-test('Qwen flash 系列按开关式思考配档，输出上限区分代际', () => {
+test('Qwen flash 系列按代际区分档位与输出上限（3.8 离散档，3.5–3.7 开关式）', () => {
   const f38 = findAnyVendor('qwen3.8-flash');
   assert.equal(f38.vendor.id, 'qwen');
-  assert.deepEqual(f38.spec.efforts, { off: null, high: 'high' });
+  assert.deepEqual(f38.spec.efforts, { off: null, low: 'low', medium: 'medium', xhigh: 'xhigh' });
   assert.equal(f38.spec.maxTokens, 131072);
   const f37 = findAnyVendor('qwen/qwen3.7-flash');
   assert.equal(f37.vendor.id, 'qwen');
+  assert.deepEqual(f37.spec.efforts, { off: null, high: 'high' });
   assert.equal(f37.spec.maxTokens, 65536);
   assert.equal(findAnyVendor('qwen3.6-flash')?.spec.maxTokens, 65536);
   // 3.8-max 有离散档位，不能被 flash 规则波及
@@ -378,9 +379,8 @@ test('chat-latest 是非推理 Instant 模型，编译为 reasoningEfforts: fals
 test('已调研但档位语义不满足安全编码的模型保持未命中', () => {
   // 这些模型官方文档没有可确证的 off 表达（或无 effort 参数），
   // 写进真值库会违反「要么有 off 档，要么声明不可关闭」的硬约束：
-  // meta/muse-*（枚举不完整）、thinkingmachines/inkling（effort 是连续标量）、
+  // thinkingmachines/inkling（effort 是连续标量）、
   // grok-4.20 普通版（无 effort 参数）、step-3.7-flash（无 off 且未声明强制思考）。
-  assert.equal(findAnyVendor('meta/muse-spark-1.2'), null);
   assert.equal(findAnyVendor('thinkingmachines/inkling'), null);
   assert.equal(findAnyVendor('x-ai/grok-4.20'), null);
   assert.equal(findAnyVendor('stepfun/step-3.7-flash'), null);

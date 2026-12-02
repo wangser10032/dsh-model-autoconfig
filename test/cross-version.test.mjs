@@ -49,9 +49,35 @@ function hasInputField(src) {
 }
 
 function loadSchemastery() {
-  const req = createRequire(join(homedir(), '.dsh', 'profiles', 'web', 'package.json'));
-  const href = pathToFileURL(req.resolve('@deepseek-ai/schemastery')).href;
-  return import(href);
+  const roots = [
+    join(homedir(), '.dsh', 'profiles', 'web', 'package.json'),
+    process.env.APPDATA && join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
+    join(homedir(), 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
+  ].filter(Boolean);
+  for (const r of roots) {
+    try {
+      const href = pathToFileURL(createRequire(r).resolve('@deepseek-ai/schemastery')).href;
+      return import(href);
+    } catch { /* next */ }
+  }
+  return import('@deepseek-ai/schemastery');
+}
+
+async function loadInstalledHost() {
+  const roots = [
+    join(homedir(), '.dsh', 'profiles', 'web', 'package.json'),
+    process.env.APPDATA && join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
+    join(homedir(), 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'),
+  ].filter(Boolean);
+  for (const r of roots) {
+    try {
+      const href = pathToFileURL(createRequire(r).resolve('@deepseek-ai/dsh-llm-pi-ai')).href;
+      const mod = await import(href);
+      return { Config: mod.Config, caps: capsFromSchema(mod.Config.toJSON()), source: 'installed' };
+    } catch { /* next */ }
+  }
+  const mod = await import('@deepseek-ai/dsh-llm-pi-ai');
+  return { Config: mod.Config, caps: capsFromSchema(mod.Config.toJSON()), source: 'direct' };
 }
 
 async function reconstructConfig(version) {
@@ -149,8 +175,10 @@ function sampleProviders() {
 test('planSync 产物经 trimForHost 后能过各历史版本 Config', async () => {
   const raw = sampleProviders();
   assert.ok(raw.gw?.models?.length);
-  for (const version of VERSIONS) {
-    const { Config, caps, source } = await loadVersion(version);
+  const targets = existsSync(ROOT)
+    ? await Promise.all(VERSIONS.map(async (version) => ({ version, ...(await loadVersion(version)) })))
+    : [{ version: 'installed', ...(await loadInstalledHost()) }];
+  for (const { version, Config, caps, source } of targets) {
     const trimmed = trimProviders(raw, caps);
     try {
       new Config({ providers: trimmed });

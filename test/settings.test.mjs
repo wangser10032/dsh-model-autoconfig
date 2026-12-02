@@ -18,14 +18,24 @@ const sandbox = () => { const h = mkdtempSync(join(tmpdir(), 'dsh-mac-home-')); 
 
 test.after(() => { for (const h of homes) rmSync(h, { recursive: true, force: true }); });
 
-/** 固定 HOME 与 DSH_HOME 后跑 fn，跑完恢复。 */
+/** 固定 HOME / USERPROFILE 与 DSH_HOME 后跑 fn，跑完恢复（兼容 Windows 与 POSIX）。 */
 const withEnv = (home, dshHome, fn) => {
-  const prevHome = process.env.HOME, prevDsh = process.env.DSH_HOME;
+  const prev = {
+    HOME: process.env.HOME,
+    USERPROFILE: process.env.USERPROFILE,
+    APPDATA: process.env.APPDATA,
+    LOCALAPPDATA: process.env.LOCALAPPDATA,
+    DSH_HOME: process.env.DSH_HOME,
+  };
   process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  delete process.env.APPDATA;
+  delete process.env.LOCALAPPDATA;
   if (dshHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = dshHome;
   try { return fn(); } finally {
-    process.env.HOME = prevHome;
-    if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
   }
 };
 

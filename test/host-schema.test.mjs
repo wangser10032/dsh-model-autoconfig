@@ -18,15 +18,24 @@ import { planSync } from '../src/sync.mjs';
 import { VENDORS } from '../src/vendors.mjs';
 
 const SETTINGS = join(homedir(), '.dsh', 'settings.yaml');
+const CORDIS_PATCH = join(homedir(), '.dsh', 'profiles', 'web', 'cordis.patch.yml');
 const WEB_PKG = join(homedir(), '.dsh', 'profiles', 'web', 'package.json');
 
 async function loadHost() {
   const errors = [];
-  try {
-    const href = pathToFileURL(createRequire(WEB_PKG).resolve('@deepseek-ai/dsh-llm-pi-ai')).href;
-    return await import(href);
-  } catch (e) {
-    errors.push(`web profile: ${e.message.split('\n')[0]}`);
+  const roots = [
+    ['web profile', WEB_PKG],
+    ['npm global dsh', process.env.APPDATA && join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json')],
+    ['npm roaming dsh', join(homedir(), 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json')],
+    ['unix global dsh', '/usr/local/lib/node_modules/@deepseek-ai/dsh/package.json'],
+  ].filter(([, p]) => Boolean(p));
+  for (const [label, pkgPath] of roots) {
+    try {
+      const href = pathToFileURL(createRequire(pkgPath).resolve('@deepseek-ai/dsh-llm-pi-ai')).href;
+      return await import(href);
+    } catch (e) {
+      errors.push(`${label}: ${e.message.split('\n')[0]}`);
+    }
   }
   try {
     return await import('@deepseek-ai/dsh-llm-pi-ai');
@@ -105,14 +114,17 @@ test('真值库每条规则 × 三种协议都能过宿主 new Config', () => {
   assert.ok(n > 0);
 });
 
-test('真实 settings.yaml 只读副本经 planSync 后过宿主 Config', () => {
-  assert.equal(existsSync(SETTINGS), true, `需要可读的 ${SETTINGS}（不要改原文件）`);
+test('真实 settings.yaml 或 cordis.patch.yml 只读副本经 planSync 后过宿主 Config', () => {
+  const srcFile = existsSync(SETTINGS) ? SETTINGS : (existsSync(CORDIS_PATCH) ? CORDIS_PATCH : null);
+  assert.ok(srcFile, `需要可读的 ${SETTINGS} 或 ${CORDIS_PATCH}（不要改原文件）`);
   const dir = mkdtempSync(join(tmpdir(), 'dsh-mac-host-schema-'));
   const copy = join(dir, 'settings.yaml');
   try {
-    copyFileSync(SETTINGS, copy);
+    copyFileSync(srcFile, copy);
     const raw = YAML.parse(readFileSync(copy, 'utf8'));
-    const providers = raw?.['llm-pi-ai']?.providers;
+    const providers = Array.isArray(raw)
+      ? raw.find((item) => item?.id === 'llm-pi-ai' || item?.name === '@deepseek-ai/dsh-llm-pi-ai')?.config?.providers
+      : raw?.['llm-pi-ai']?.providers;
     assert.ok(providers && typeof providers === 'object', '副本里没有 llm-pi-ai.providers');
     const planned = planSync({
       providers,
@@ -120,7 +132,7 @@ test('真实 settings.yaml 只读副本经 planSync 后过宿主 Config', () => 
       catalogEntries: [],
       gateways: {},
     });
-    accept(planned.providers, 'planSync(settings.yaml 副本)');
+    accept(planned.providers, 'planSync(只读副本)');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

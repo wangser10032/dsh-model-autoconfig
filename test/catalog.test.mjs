@@ -76,6 +76,22 @@ test('audit：真值库认为可看图而目录没声明 image 的记入 missing
   assert.deepEqual(a.missingVision.map((e) => e.id), ['deepseek-v4-flash-vision']);
 });
 
+test('loadCatalog 兼容 pi-ai >= 1.4 的 chat: 键前缀并过滤非 chat 条目', () => {
+  const dir3 = mkdtempSync(join(tmpdir(), 'dsh-mac-catalog-v14-'));
+  try {
+    writeFileSync(join(dir3, 'deepseek.json'), JSON.stringify({
+      'openai-completions': {
+        'chat:deepseek-flash': { id: 'deepseek-flash', type: 'chat', reasoning: true },
+        'classifier:mod-v1': { id: 'mod-v1', type: 'classifier' },
+        'image:gen-v1': { id: 'gen-v1' },
+      },
+    }));
+    const entries = loadCatalog(dir3, 0);
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].id, 'deepseek-flash');
+  } finally { rmSync(dir3, { recursive: true, force: true }); }
+});
+
 test('目录变了不走同一个缓存槽', () => {
   const dir2 = mkdtempSync(join(tmpdir(), 'dsh-mac-catalog2-'));
   try {

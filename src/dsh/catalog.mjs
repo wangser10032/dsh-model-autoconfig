@@ -27,7 +27,14 @@ function pushPiAi(out, root) {
   if (!root) return;
   out.push(join(root, 'node_modules', '@earendil-works', 'pi-ai', REL));
   out.push(join(root, '@earendil-works', 'pi-ai', REL));
+  out.push(join(root, 'node_modules', '@deepseek-ai', 'dsh',
+                 'node_modules', '@earendil-works', 'pi-ai', REL));
+  out.push(join(root, '@deepseek-ai', 'dsh',
+                 'node_modules', '@earendil-works', 'pi-ai', REL));
   out.push(join(root, 'node_modules', '@deepseek-ai', 'dsh-llm-pi-ai',
+                 'node_modules', '@earendil-works', 'pi-ai', REL));
+  out.push(join(root, 'node_modules', '@deepseek-ai', 'dsh',
+                 'node_modules', '@deepseek-ai', 'dsh-llm-pi-ai',
                  'node_modules', '@earendil-works', 'pi-ai', REL));
 }
 
@@ -56,6 +63,7 @@ function candidates(extra) {
 
 function look(paths) {
   for (const p of paths) {
+    if (!p) continue;
     try { if (existsSync(p) && statSync(p).isDirectory()) return p; } catch { /* ignore */ }
   }
   return null;
@@ -141,10 +149,12 @@ export function findCatalogDir(extra) {
   const hit = look(candidates());
   if (hit) { cachedDir = hit; return hit; }
   try {
-    const g = execFileSync('npm', ['root', '-g'], { encoding: 'utf8', timeout: 1500 }).trim();
+    const g = execFileSync('npm', ['root', '-g'], { encoding: 'utf8', timeout: 1500, shell: process.platform === 'win32' }).trim();
     const fromNpm = g ? look([
       join(g, '@earendil-works', 'pi-ai', REL),
+      join(g, '@deepseek-ai', 'dsh', 'node_modules', '@earendil-works', 'pi-ai', REL),
       join(g, '@deepseek-ai', 'dsh-llm-pi-ai', 'node_modules', '@earendil-works', 'pi-ai', REL),
+      join(g, '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-llm-pi-ai', 'node_modules', '@earendil-works', 'pi-ai', REL),
     ]) : null;
     cachedDir = fromNpm;
     return fromNpm;
@@ -154,7 +164,11 @@ export function findCatalogDir(extra) {
   }
 }
 
+const NON_CHAT_PREFIX = /^(classifier|image|embedding|audio|video|tts|stt|moderation):/i;
+
 /** 载入全部内置目录，返回扁平模型数组。
+ *  兼容 pi-ai < 1.4（裸 modelId 键）与 pi-ai >= 1.4（`chat:<modelId>` 键 + `type` 字段），
+ *  过滤非 chat 条目（classifier/image 等），与宿主 servesChat() 口径一致。
  *  结果按目录路径缓存 45s（进程内）：插件每个事件都会跑一轮同步，
  *  每轮都 readdir + readFileSync + JSON.parse 会阻塞 dsh web 进程的事件循环。
  *  ttlMs=0 跳过缓存（CLI 一次性进程与测试用）。 */
@@ -174,8 +188,11 @@ export function loadCatalog(dir, ttlMs = CATALOG_TTL_MS) {
     try { data = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
     for (const [api, models] of Object.entries(data)) {
       if (!models || typeof models !== 'object') continue;
-      for (const [id, m] of Object.entries(models)) {
+      for (const [rawKey, m] of Object.entries(models)) {
         if (!m || typeof m !== 'object') continue;
+        if (m.type && m.type !== 'chat') continue;
+        if (!m.type && NON_CHAT_PREFIX.test(rawKey)) continue;
+        const id = typeof m.id === 'string' && m.id ? m.id : rawKey.replace(/^chat:/i, '');
         out.push({ provider, api, id, model: m });
       }
     }

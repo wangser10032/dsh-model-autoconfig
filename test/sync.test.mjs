@@ -579,3 +579,42 @@ test('catalog 只清理 state 证明由插件管理的失效 override', () => {
   assert.equal(r.profile.modelOverrides['user-custom'].contextWindow, 123);
   assert.deepEqual(r.stateSlice.managedIds, ['deepseek-v4-flash']);
 });
+
+test('applyCapabilityExtras：默认关闭，开启后按最小值/交集补 route 级默认与预算表且不覆盖用户值', async () => {
+  const { applyCapabilityExtras } = await import('../src/sync.mjs');
+  const profile = {
+    api: 'openai-completions',
+    models: [
+      { id: 'gpt-6.1-sol', input: ['text', 'image'], maxTokens: 128000, contextWindow: 1050000,
+        reasoningEfforts: { off: 'none', low: 'low', high: 'high' } },
+      { id: 'deepseek-v4-flash', input: ['text'], maxTokens: 384000, contextWindow: 1000000,
+        reasoningEfforts: { off: null, low: 'low', high: 'high' } },
+    ],
+  };
+  const off = applyCapabilityExtras(profile, {});
+  assert.equal(off.profile.defaultInput, undefined);
+  assert.equal(off.profile.thinkingBudgets, undefined);
+
+  const on = applyCapabilityExtras(profile, { writeRouteDefaults: true, thinkingBudgets: true });
+  assert.equal(on.profile.defaultInput, undefined, '混合视觉时不升级 defaultInput');
+  assert.equal(on.profile.defaultMaxTokens, 128000);
+  assert.equal(on.profile.defaultContextWindow, 1000000);
+  assert.equal(on.profile.thinkingBudgets?.high, 32768);
+
+  const allVision = applyCapabilityExtras({
+    api: 'openai-completions',
+    models: [
+      { id: 'gpt-6.1-sol', input: ['text', 'image'], maxTokens: 128000, contextWindow: 1050000 },
+      { id: 'gpt-6-astra', input: ['text', 'image'], maxTokens: 128000, contextWindow: 1050000 },
+    ],
+    defaultInput: ['text'],
+    defaultMaxTokens: 32768,
+  }, { writeRouteDefaults: true });
+  assert.deepEqual(allVision.profile.defaultInput, ['text', 'image']);
+  assert.equal(allVision.profile.defaultMaxTokens, 32768);
+
+  const keep = applyCapabilityExtras({ ...profile, defaultMaxTokens: 999, thinkingBudgets: { high: 1 } },
+    { writeRouteDefaults: true, thinkingBudgets: true });
+  assert.equal(keep.profile.defaultMaxTokens, 999);
+  assert.equal(keep.profile.thinkingBudgets.high, 1);
+});

@@ -27,13 +27,13 @@
 | `test/host-schema.test.mjs` | 编译产物必须过真实宿主 `new Config`（禁止 skip） |
 | `test/coverage.test.mjs` | pi-ai 目录覆盖率：核心 100%、全目录 ≥80% |
 
-## 宿主契约（dsh 0.1.2，以 `Config.toJSON()` / lib/index.js 为准）
+## 宿主契约（dsh 0.2.2，以 `Config.toJSON()` / lib/index.js 为准）
 
 - 手写路由 `api` ∈ `openai-completions` \| `openai-responses` \| `anthropic-messages`
 - `thinkingFormat` 11 值：openai / deepseek / openrouter / together / baseten / zai / qwen / chat-template / qwen-chat-template / string-thinking / ant-ling。**没有 `reasoning_effort`**
 - `input` ∈ text \| image；档位键 ∈ off \| minimal \| low \| medium \| high \| xhigh \| max
-- 模型级 compat 按协议门控（`COMPAT_GATES`）：openai-completions 17 字段、openai-responses 3、anthropic-messages 7（含 `forceAdaptiveThinking`）。写错字段会被 `resolveModelCompat` 整段拒绝
-- 拿不到 `describe().schema` 时按 0.1.2 全集裁剪
+- 模型级 compat 按协议门控（`COMPAT_GATES`）：openai-completions 19 字段、openai-responses 4、anthropic-messages 7（含 `forceAdaptiveThinking`）。写错字段会被 `resolveModelCompat` 整段拒绝
+- 拿不到 `describe().schema` 时按 0.2.2 全集裁剪
 
 ## 数据流
 

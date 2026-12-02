@@ -360,6 +360,87 @@ export function planCatalogRoute(
 }
 
 /**
+ * 能力扩展（dsh 0.2.x 新增的 route 级字段）。
+ *
+ * 0.11.0 只写 models[] / modelOverrides[] / compat；dsh 0.2.1-rc.5 的
+ * PiAiProfile 还认 defaultInput / defaultMaxTokens / defaultContextWindow /
+ * thinkingBudgets。这里按「所有条目取交集/最小值」的方式补，先到先得：
+ * 用户已经写过的字段一律不覆盖。
+ *
+ * 两个开关都由插件 Config 控制，默认关闭，保持原写入面不变。
+ */
+const BUDGET_PRESET = { minimal: 1024, low: 4096, medium: 16384, high: 32768 };
+
+/** 宿主 PiAiProfile 的物化默认值：写回 settings 时会被展开，不能当成「用户已声明」。 */
+const HOST_DEFAULTS = { defaultMaxTokens: 32768, defaultContextWindow: 262144 };
+
+function smallestPositive(values) {
+  const nums = values.filter((v) => typeof v === 'number' && v > 0);
+  return nums.length ? Math.min(...nums) : null;
+}
+
+export function applyCapabilityExtras(profile, opts = {}) {
+  const notes = [];
+  const next = { ...(profile ?? {}) };
+  const entries = Array.isArray(next.models) && next.models.length
+    ? next.models
+    : Object.values(next.modelOverrides ?? {});
+  if (!entries.length) return { profile: next, notes };
+
+  if (opts.writeRouteDefaults) {
+    // defaultInput 只在「所有条目都声明视觉」时才升级到 [text, image]：
+    // 并集会把纯文本模型也标成可收图，那是请求中途才失败的错。
+    const allVision = entries.every((e) => hasVision(e?.input));
+    const currentInput = Array.isArray(next.defaultInput) ? next.defaultInput : null;
+    const undeclared = currentInput === null || (currentInput.length === 1 && currentInput[0] === 'text');
+    if (allVision && undeclared) {
+      next.defaultInput = ['text', 'image'];
+      notes.push('defaultInput = text + image（route 级能力）');
+    }
+    const maxTokens = smallestPositive(entries.map((e) => e?.maxTokens));
+    if (maxTokens != null) {
+      const current = next.defaultMaxTokens;
+      if (current === undefined) {
+        next.defaultMaxTokens = maxTokens;
+        notes.push(`defaultMaxTokens = ${maxTokens}`);
+      } else if (current === HOST_DEFAULTS.defaultMaxTokens && maxTokens < current) {
+        next.defaultMaxTokens = maxTokens;
+        notes.push(`defaultMaxTokens 从宿主默认 ${current} 下调到 ${maxTokens}`);
+      }
+    }
+    const contextWindow = smallestPositive(entries.map((e) => e?.contextWindow));
+    if (contextWindow != null) {
+      const current = next.defaultContextWindow;
+      if (current === undefined) {
+        next.defaultContextWindow = contextWindow;
+        notes.push(`defaultContextWindow = ${contextWindow}`);
+      } else if (current === HOST_DEFAULTS.defaultContextWindow && contextWindow < current) {
+        next.defaultContextWindow = contextWindow;
+        notes.push(`defaultContextWindow 从宿主默认 ${current} 下调到 ${contextWindow}`);
+      }
+    }
+  }
+
+  if (opts.thinkingBudgets) {
+    const existing = next.thinkingBudgets;
+    const empty = existing === undefined
+      || (typeof existing === 'object' && existing !== null && Object.keys(existing).length === 0);
+    if (empty) {
+      const levels = new Set();
+      for (const e of entries) {
+        const efforts = e?.reasoningEfforts;
+        if (efforts && typeof efforts === 'object') for (const k of Object.keys(efforts)) levels.add(k);
+      }
+      if (levels.has('high')) {
+        next.thinkingBudgets = { ...BUDGET_PRESET };
+        notes.push('thinkingBudgets = minimal 1k / low 4k / medium 16k / high 32k（按档位预算）');
+      }
+    }
+  }
+  return { profile: next, notes };
+}
+
+/**
  * @param {object} args
  * @param {Record<string, object>} args.providers
  * @param {object} args.state  .dsh-model-autoconfig.json
@@ -368,6 +449,8 @@ export function planCatalogRoute(
  * @param {Record<string, object>} args.gateways  route → fetch 结果
  * @param {string} [args.defaultEffort]  路由级默认档位，未配置时用它
  * @param {boolean} [args.writeInput]  是否写 models[].input / 目录缺视觉时的 override
+ * @param {boolean} [args.writeRouteDefaults]  能力扩展：补 route 级 default*
+ * @param {boolean} [args.thinkingBudgets]  能力扩展：补 route 级 thinkingBudgets
  */
 export function planSync({
   providers,
@@ -377,6 +460,8 @@ export function planSync({
   gateways = {},
   defaultEffort = DEFAULT_ROUTE_EFFORT,
   writeInput = true,
+  writeRouteDefaults = false,
+  thinkingBudgets = false,
 }) {
   const logs = [];
   const nextProviders = { ...(providers ?? {}) };
@@ -387,6 +472,14 @@ export function planSync({
     if (!s) return s;
     const { at, ...rest } = s;
     return rest;
+  };
+
+  /** 能力扩展统一入口：两个开关都关时是恒等变换。 */
+  const extend = (route, result) => {
+    if (!writeRouteDefaults && !thinkingBudgets) return result.profile;
+    const extras = applyCapabilityExtras(result.profile, { writeRouteDefaults, thinkingBudgets });
+    for (const note of extras.notes) logs.push({ level: 'info', msg: `${route}: ${note}` });
+    return extras.profile;
   };
 
   /**
@@ -414,6 +507,7 @@ export function planSync({
       const r = planCatalogRoute(
         route, profile, catalogEntries, defaultEffort, writeInput, managed[route]?.sync,
       );
+      r.profile = extend(route, r);
       for (const n of r.notes) logs.push({ level: 'info', msg: n });
       if (!jsonEq(r.profile, profile)) {
         nextProviders[route] = r.profile;
@@ -427,6 +521,7 @@ export function planSync({
       route, profile, gateways[route] ?? { fetchOk: false, ids: [] },
       managed[route]?.sync, defaultEffort, writeInput,
     );
+    r.profile = extend(route, r);
     for (const n of r.notes) logs.push({ level: 'info', msg: n });
     if (!jsonEq(r.profile, profile)) {
       nextProviders[route] = r.profile;

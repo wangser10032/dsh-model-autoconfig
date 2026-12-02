@@ -112,6 +112,27 @@ test('非推理模型不保留档位，损坏 JSON 与存储失败都静默降�
   await assert.doesNotReject(() => next.directory.select({ provider: 'cpa', model: 'grok-4.6', reasoningEffort: 'low' }));
 });
 
+test('dsh 0.2.x：透传 directory.select 的返回值，且 ok:false 时不写入记忆', async () => {
+  const { exports: client, storage } = await loadClient();
+  const { directory, state } = directoryFixture();
+  directory.select = async (selection) => {
+    if (selection.reasoningEffort === 'low') {
+      return { ok: false, error: { code: 'session/writer-held' } };
+    }
+    state.current = { ...selection };
+    return { ok: true };
+  };
+  install(client, directory);
+
+  const okRes = await directory.select({ provider: 'cpa', model: 'grok-4.6', reasoningEffort: 'xhigh' });
+  assert.deepEqual(okRes, { ok: true });
+  const failRes = await directory.select({ provider: 'cpa', model: 'grok-4.6', reasoningEffort: 'low' });
+  assert.deepEqual(failRes, { ok: false, error: { code: 'session/writer-held' } });
+
+  const memory = JSON.parse(storage.get(client.STORAGE_KEY));
+  assert.equal(memory.efforts[JSON.stringify(['cpa', 'grok-4.6'])], 'xhigh', '失败的选择不应覆盖已记忆的成功档位');
+});
+
 test('dispose 恢复 resolver 与 directory 原方法', async () => {
   const { exports: client } = await loadClient();
   const { directory } = directoryFixture();

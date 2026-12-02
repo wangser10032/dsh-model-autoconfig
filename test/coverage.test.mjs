@@ -71,7 +71,20 @@ test('优先缺口清单全部命中且档位有出处', () => {
     ['Ring-2.6-1T', 'ant-ling'],
     ['Ling-2.6-flash', 'ant-ling'],
     ['deepseek-v3.2', 'deepseek'],
+    ['deepseek-flash', 'deepseek'],
     ['gemini-flash-lite-latest', 'google'],
+    ['gemini-4-neon', 'google'],
+    ['gemini-4-argon', 'google'],
+    ['gpt-6.2-sol', 'openai'],
+    ['claude-haiku-5-5', 'anthropic'],
+    ['glm-5.4', 'zai'],
+    ['qwen4-max', 'qwen'],
+    ['kimi-k3.1-pro', 'moonshot'],
+    ['MiniMax-M3.1-Flash', 'minimax'],
+    ['mimo-v2.6-pro', 'xiaomi'],
+    ['Ling-3.2-flash', 'ant-ling'],
+    ['muse-spark-1.3', 'meta'],
+    ['mistral-large-4', 'mistral'],
   ];
   for (const [id, vendor] of cases) {
     const h = findVendorModel(id);
