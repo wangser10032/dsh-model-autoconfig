@@ -27,7 +27,7 @@
 | `test/host-schema.test.mjs` | 编译产物必须过真实宿主 `new Config`（禁止 skip） |
 | `test/coverage.test.mjs` | pi-ai 目录覆盖率：核心 100%、全目录 ≥80% |
 
-## 宿主契约（dsh 0.2.2，以 `Config.toJSON()` / lib/index.js 为准）
+## 宿主契约（dsh 0.2.2，以 `Config.toJSON()` / lib/index.js 为准；0.2.1-rc.5 实测 193 项全绿）
 
 - 手写路由 `api` ∈ `openai-completions` \| `openai-responses` \| `anthropic-messages`
 - `thinkingFormat` 11 值：openai / deepseek / openrouter / together / baseten / zai / qwen / chat-template / qwen-chat-template / string-thinking / ant-ling。**没有 `reasoning_effort`**

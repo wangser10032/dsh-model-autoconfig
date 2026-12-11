@@ -145,7 +145,10 @@ test('发布入口、bundle patch 与插件名称保持一致', async () => {
   assert.equal(pkg.main, './src/plugin.mjs');
   assert.equal(pkg.exports['.'], './src/plugin.mjs');
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
-  assert.equal(pkg.version, '0.12.0');
+  const manifest = JSON.parse(await readFile(join(root, 'dsh.plugin.json'), 'utf8'));
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(pkg.version, manifest.version, 'package.json 与 dsh.plugin.json 版本必须一致');
+  assert.equal(manifest.id, name);
   assert.equal(pkg.exports['./client'], './lib/client.js');
   assert.equal(name, 'model-autoconfig');
   assert.match(patch, /id:\s*model-autoconfig/);

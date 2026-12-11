@@ -12,11 +12,11 @@ import { name } from '../src/dsh/plugin.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-test('版本 0.12.0，服务端与浏览器入口都可发布', async () => {
+test('版本为合法 semver，服务端与浏览器入口都可发布', async () => {
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   const plugin = JSON.parse(await readFile(join(root, 'dsh.plugin.json'), 'utf8'));
-  assert.equal(pkg.version, '0.12.0');
-  assert.equal(plugin.version, '0.12.0');
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.match(plugin.version, /^\d+\.\d+\.\d+$/);
   assert.equal(pkg.main, './src/plugin.mjs');
   assert.equal(plugin.main, 'src/plugin.mjs');
   assert.equal(pkg.exports['./client'], './lib/client.js');

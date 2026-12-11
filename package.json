@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-autoconfig",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "dsh web 插件：自动配置模型思考档位与能力，并按 provider+model 记住最后选择的思考档位",
   "keywords": [
     "dsh",
