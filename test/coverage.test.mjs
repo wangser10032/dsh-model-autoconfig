@@ -85,6 +85,15 @@ test('优先缺口清单全部命中且档位有出处', () => {
     ['Ling-3.2-flash', 'ant-ling'],
     ['muse-spark-1.3', 'meta'],
     ['mistral-large-4', 'mistral'],
+    // pi-ai 1.9.1 新增（2026-12）：核心厂商的 M4 不能有缺口，其余是各网关在服的当红新模型
+    ['MiniMax-M4', 'minimax'],
+    ['mai-code-2', 'microsoft'],
+    ['inkling-2-small', 'thinkingmachines'],
+    ['ergo-1.0', 'amazon'],
+    ['muse-ember-1.1', 'meta'],
+    ['qwen4-35b-a3b', 'qwen'],
+    ['beam-1.0', 'reflection'],
+    ['flint', 'recursive'],
   ];
   for (const [id, vendor] of cases) {
     const h = findVendorModel(id);

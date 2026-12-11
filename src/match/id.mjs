@@ -68,9 +68,20 @@ const SOFT_TRANSFORMS = [
     const i = id.indexOf(':');
     return i > 0 ? [id.slice(0, i)] : null;
   }],
+  // Bedrock / Vertex 的区域前缀：global. / us. / us-gov. / eu. / apac. / au. / ca. /
+  // jp. / in. / ap-northeast-1. 等。区域是网关的部署定位，不属于模型名。
+  // 形如 global.openai.gpt-6.2-astra、apac.amazon.nova-lite-v1:0：一次同时给出去区域
+  // 和「区域+点号厂商」两级候选，否则后面的去点号厂商前缀吃不到它。
+  ['去区域前缀', (id) => {
+    const m = id.match(/^(global|us-gov|us|eu|apac|au|ca|cn|jp|in|uk|sa|me|af|mx|br|ap-[a-z0-9-]+)\.(.+)$/i);
+    if (!m) return null;
+    const rest = m[2];
+    const v = rest.match(/^([a-z0-9-]+)\.(.+)$/i);
+    return v ? [rest, v[2]] : [rest];
+  }],
   // Bedrock / 部分网关写成 anthropic.claude-…（点号厂商前缀，不是 /）。
   ['去点号厂商前缀', (id) => {
-    const m = id.match(/^(anthropic|amazon|meta|mistral|cohere|ai21|stability)\.(.+)$/i);
+    const m = id.match(/^(anthropic|amazon|openai|meta|mistral|cohere|ai21|stability|moonshotai|zai|deepseek|qwen|google|xai|minimax|nvidia|microsoft|thinkingmachines|poolside|alibaba|bytedance|reflection)\.(.+)$/i);
     return m ? [m[2]] : null;
   }],
   ['去日期后缀', (id) => {

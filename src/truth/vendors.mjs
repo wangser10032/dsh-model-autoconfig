@@ -1,5 +1,5 @@
 /**
- * 厂商真值库 —— 从各厂商官方文档与 pi-ai 1.7 内置目录逐条核对（2026-12 口径）。
+ * 厂商真值库 —— 从各厂商官方文档与 pi-ai 1.9.1 内置目录逐条核对（2026-12 口径）。
  *
  * 重要简化：dsh 的 reasoningEfforts 只需要「档位 → wire 拼写」。
  * 字段落点（reasoning_effort / reasoning.effort / output_config.effort）
@@ -249,11 +249,17 @@ export const VENDORS = [
       { match: /^qwen4-max/i, contextWindow: 1000000, maxTokens: 262144, input: ['text', 'image'],
         efforts: { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' },
         note: 'pi-ai 1.7 qwen-token-plan.json：qwen4-max 支持视觉，1M 上下文 / 256k 输出，四档 off(none)/low/high/xhigh' },
-      { match: /^qwen3\.8-max/i, contextWindow: 1000000, maxTokens: 131072, input: ['text', 'image'],
+      // 开源 MoE 版（qwen4-35b-a3b）：pi-ai 1.9.1 openrouter/huggingface/vercel 三处自报一致的部分
+      // 只有 off(none)/low/high/xhigh —— minimal/medium/max 在映射表里是 null（传了会被改写），
+      // 故不写出。输出上限 OpenRouter 报 65536、HF/Vercel 报 262144，取保守值。
+      { match: /^qwen4-\d/i, contextWindow: 1048576, maxTokens: 65536, input: ['text', 'image'],
+        efforts: { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' },
+        note: 'pi-ai 1.9.1：Qwen4-35B-A3B（开源 MoE），1M 上下文、含视觉；minimal/medium/max 在端点映射表里为 null' },
+      { match: /^qwen3[._p]8-max/i, contextWindow: 1000000, maxTokens: 131072, input: ['text', 'image'],
         efforts: { off: null, low: 'low', medium: 'medium', xhigh: 'xhigh' },
-        note: 'qwen3.8-max 离散档位（low/medium/xhigh，默认 xhigh）；pi-ai 1.7 含视觉输入' },
+        note: 'qwen3.8-max 离散档位（low/medium/xhigh，默认 xhigh）；pi-ai 1.7 含视觉输入。分隔符容忍 . _ p（Fireworks 写 qwen3p8-max）' },
       // pi-ai 1.7 qwen-token-plan.json：qwen3.8-flash 已开放 low/medium/xhigh 离散档
-      { match: /^qwen3\.8-flash/i, contextWindow: 1000000, maxTokens: 131072, input: ['text', 'image'],
+      { match: /^qwen3[._p]8-flash/i, contextWindow: 1000000, maxTokens: 131072, input: ['text', 'image'],
         efforts: { off: null, low: 'low', medium: 'medium', xhigh: 'xhigh' },
         note: 'pi-ai 1.7 qwen-token-plan.json：qwen3.8-flash 离散档位 low/medium/xhigh + 视觉输入' },
       { match: /^qwen3\.[567]-flash/i, contextWindow: 1000000, maxTokens: 65536, input: ['text', 'image'],
@@ -325,6 +331,10 @@ export const VENDORS = [
     match: [/api\.minimax\./i], api: 'openai-completions',
     source: 'https://platform.minimax.io/docs/api-reference/text-openai-api',
     models: [
+      { match: /^MiniMax-M4/i,
+        forcedThinking: 'pi-ai 1.9.1 minimax.json：MiniMax-M4 thinkingLevelMap.off=null 且 compat.forceAdaptiveThinking，思考恒开', contextWindow: 1000000, maxTokens: 262144, input: ['text', 'image'],
+        efforts: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        note: 'pi-ai 1.9.1 minimax.json / minimax-cn.json：M4 支持视觉，1M 上下文 / 256k 输出，五档 low/medium/high/xhigh/max' },
       { match: /^MiniMax-M3\.1/i,
         forcedThinking: 'pi-ai 1.7 minimax.json：MiniMax-M3.1-Flash thinkingLevelMap.off=null，不可关闭思考', contextWindow: 1000000, maxTokens: 524288, input: ['text', 'image'],
         efforts: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
@@ -522,6 +532,9 @@ export const VENDORS = [
       { match: /^nemotron-3\.5-super-vl/i, contextWindow: 1048576, maxTokens: 131072, input: ['text', 'image'],
         efforts: { off: 'none', minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' },
         note: 'pi-ai 1.7 opencode/nvidia：Nemotron 3.5 Super VL，1M 上下文，视觉 + 6 档' },
+      { match: /^nemotron-3\.5-bolt/i, contextWindow: 65536, maxTokens: 65536, input: ['text'],
+        efforts: { off: null, high: 'high' },
+        note: 'pi-ai 1.9.1 nvidia.json：nemotron-3.5-bolt-e4b，64k 上下文 / 64k 输出，无 effort 参数，仅 enable_thinking 开关' },
       { match: /^nemotron-(3\.5-lightning|lightning-3p5)/i, contextWindow: 1000000, maxTokens: null, input: ['text'],
         efforts: { off: null, high: 'high' },
         note: '官方卡：enable_thinking 模板开关（默认开）、无 effort 档位；1M 上下文、无视觉；输出上限未公布' },
@@ -653,11 +666,11 @@ export const VENDORS = [
     thinkingFormat: 'openai',
     source: 'pi-ai 1.7 meta.json',
     models: [
-      { match: /^muse-ember-1\.0/i,
-        forcedThinking: 'pi-ai 1.7 meta.json：muse-ember-1.0 thinkingLevelMap.off=null',
+      { match: /^muse-ember-1\.[01]/i,
+        forcedThinking: 'pi-ai 1.9.1 meta.json：muse-ember-1.0/1.1 thinkingLevelMap.off=null',
         contextWindow: 1048576, maxTokens: 524288, input: ['text', 'image'],
         efforts: { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
-        note: 'pi-ai 1.7 meta.json：muse-ember-1.0，1M 上下文 / 512k 输出，6 档（无 off）' },
+        note: 'pi-ai 1.9.1 meta.json：muse-ember-1.0/1.1 同规格，1M 上下文 / 512k 输出，六档（无 off）；opencode 平台把输出压到 270k' },
       { match: /^muse-wonder-1\.0/i,
         forcedThinking: 'pi-ai 1.7 meta.json：muse-wonder-1.0 thinkingLevelMap.off=null',
         contextWindow: 1048576, maxTokens: 131072, input: ['text', 'image'],
@@ -705,6 +718,9 @@ export const VENDORS = [
     match: [/bedrock-runtime\./i], api: 'openai-completions',
     source: 'pi-ai 1.7 amazon-bedrock.json / vercel-ai-gateway.json',
     models: [
+      { match: /^(amazon-)?ergo/i, contextWindow: 1048576, maxTokens: 131072, input: ['text'],
+        efforts: { off: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        note: 'pi-ai 1.9.1 opencode.json amazon-ergo-1.0 / vercel amazon/ergo-1.0：Amazon Ergo 1.0，1M 上下文 / 128k 输出，纯文本，六档 + off；amazon-bedrock 条目完全没声明档位表，正是要补的一批' },
       { match: /^nova-2-/i, contextWindow: 1000000, maxTokens: 65536, input: ['text', 'image'],
         efforts: { off: null, low: 'low', medium: 'medium', high: 'high' },
         note: 'pi-ai 1.7 amazon-bedrock.json：Amazon Nova 2 推理系列' },
@@ -734,6 +750,64 @@ export const VENDORS = [
       { match: /^(big-pickle|hungerg-free|iceman)/i, contextWindow: 262144, maxTokens: 131072, input: ['text'],
         efforts: { off: null, high: 'high' },
         note: 'pi-ai 1.7 opencode.json：开关式推理条目' },
+      { match: /^subq-savant-1\.4/i, contextWindow: 4194304, maxTokens: 4194304, input: ['text', 'image'],
+        efforts: { off: null, low: 'low', high: 'high', max: 'max' },
+        note: 'pi-ai 1.9.1 opencode/opencode-go：subq-savant-1.4-free，4M 上下文 / 4M 输出、含视觉；minimal/medium/xhigh 在映射表里是 null' },
+      { match: /^beam-contributor/i, contextWindow: 1048576, maxTokens: 131072, input: ['text'],
+        efforts: { off: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        note: 'pi-ai 1.9.1 opencode-go.json：beam-contributor，1M 上下文 / 128k 输出，纯文本，六档 + off' },
+    ],
+  },
+  {
+    // Inkling：只收 inkling-2 的两个有离散档位表的变体。初代 thinkingmachines/inkling
+    // 的 effort 是连续标量、没有可确证的 off 表达，继续留空（test/match.test.mjs 有守护断言）。
+    id: 'thinkingmachines', catalogProviders: [], label: 'Thinking Machines Inkling',
+    match: [/thinkingmachines\.ai/i], api: 'openai-completions',
+    thinkingFormat: 'openai',
+    source: 'pi-ai 1.9.1 openrouter.json / huggingface.json / fireworks.json inkling-2',
+    models: [
+      { match: /^inkling-2-mini/i, contextWindow: 1048576, maxTokens: 65536, input: ['text', 'image'],
+        efforts: { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        note: 'pi-ai 1.9.1：Inkling-2-Mini，1M 上下文 / 64k 输出，七档齐全 + off（Cloudflare/Vercel 自报更大，取覆盖最广的一组）' },
+      { match: /^inkling-2-small/i, contextWindow: 1048576, maxTokens: 262144, input: ['text', 'image'],
+        efforts: { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', max: 'max' },
+        note: 'pi-ai 1.9.1：Inkling-2-Small，1M 上下文；输出上限各网关不同（Fireworks/HF/Vercel 262k、NVIDIA 131k、Cloudflare 1M），xhigh 不提供' },
+    ],
+  },
+  {
+    id: 'microsoft', catalogProviders: [], label: 'Microsoft MAI',
+    match: [/models\.github\.ai/i, /api\.githubcopilot\.com/i], api: 'openai-responses',
+    thinkingFormat: 'openai',
+    source: 'pi-ai 1.9.1 github-copilot.json mai-code-1.1-flash / mai-code-2',
+    models: [
+      { match: /^mai-code-2/i, contextWindow: 1050000, maxTokens: 128000, input: ['text', 'image'],
+        efforts: { off: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        note: 'pi-ai 1.9.1 github-copilot.json：MAI-Code-2 / 2-Flash，1.05M 上下文 / 128k 输出，含视觉，五档 + off' },
+      { match: /^mai-code-1\.1-flash/i, contextWindow: 256000, maxTokens: 128000, input: ['text', 'image'],
+        efforts: { off: null, low: 'low', medium: 'medium', high: 'high' },
+        note: 'pi-ai 1.9.1 github-copilot.json：MAI-Code-1.1-Flash 封顶 high（xhigh/max 在映射表里是 null）' },
+    ],
+  },
+  {
+    id: 'reflection', catalogProviders: [], label: 'Reflection Beam',
+    match: [/reflection\.ai/i], api: 'openai-completions',
+    thinkingFormat: 'openai',
+    source: 'pi-ai 1.9.1 baseten.json / huggingface.json reflection/Beam-1.0',
+    models: [
+      { match: /^beam-1\.0/i, contextWindow: 1048576, maxTokens: 131072, input: ['text'],
+        efforts: { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
+        note: 'pi-ai 1.9.1 baseten：Beam-1.0（501B-A23B），1M 上下文 / 128k 输出，纯文本，七档齐全' },
+    ],
+  },
+  {
+    id: 'recursive', catalogProviders: [], label: 'Recursive Flint',
+    match: [/recursive\.ai/i], api: 'openai-completions',
+    thinkingFormat: 'openai',
+    source: 'pi-ai 1.9.1 radius.json recursive/flint / opencode.json flint-v1.1-free',
+    models: [
+      { match: /^flint/i, contextWindow: 262144, maxTokens: 235929, input: ['text'],
+        efforts: { off: null, low: 'low', medium: 'medium', high: 'high' },
+        note: 'pi-ai 1.9.1 radius.json：Flint 262k 上下文 / 230k 输出；off(null)/low/medium/high（xhigh/max 在映射表里是 null）' },
     ],
   },
 ];

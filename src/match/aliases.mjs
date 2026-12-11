@@ -53,4 +53,9 @@ export const MODEL_ALIASES = {
   'zai-glm-5-2': 'glm-5.2',
   'zai-glm-5-3': 'glm-5.3',
   'zai-glm-5-3-flash': 'glm-5.3-flash',
+  'zai-glm-5-4': 'glm-5.4',                       // pi-ai 1.9.1 mistral.json 新上架的 GLM-5.4
+  // ── OpenRouter 滚动别名（pi-ai 1.9.1 openrouter.json meta/muse-ember）──
+  'muse-ember': 'muse-ember-1.1',                 // 别名跟随当前代 Muse Ember
+  // ── amazon-bedrock 的点号版本号（deepseek.v3.2）───────────────
+  'deepseek.v3.2': 'deepseek-v3.2',
 };

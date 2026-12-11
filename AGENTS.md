@@ -27,7 +27,9 @@
 | `test/host-schema.test.mjs` | 编译产物必须过真实宿主 `new Config`（禁止 skip） |
 | `test/coverage.test.mjs` | pi-ai 目录覆盖率：核心 100%、全目录 ≥80% |
 
-## 宿主契约（dsh 0.2.2，以 `Config.toJSON()` / lib/index.js 为准；0.2.1-rc.5 实测 193 项全绿）
+## 宿主契约（dsh 0.2.2，以 `Config.toJSON()` / lib/index.js 为准；0.2.1-rc.5 实测 198 项全绿）
+
+模型目录口径：真值库按 **pi-ai 1.9.1** 内置目录核对（1703 条）；已装 dsh 0.2.1-rc.5 自带的 1.4.0（1599 条）同样在覆盖范围内，`test/coverage.test.mjs` 用本机实际安装的目录跑断言。
 
 - 手写路由 `api` ∈ `openai-completions` \| `openai-responses` \| `anthropic-messages`
 - `thinkingFormat` 11 值：openai / deepseek / openrouter / together / baseten / zai / qwen / chat-template / qwen-chat-template / string-thinking / ant-ling。**没有 `reasoning_effort`**

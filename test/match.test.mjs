@@ -482,3 +482,87 @@ test('OpenRouter bytedance-seed 前缀经硬映射命中方舟规则', () => {
     '2.0-code 属组B（2-0 系），映射与组A相同');
   assert.equal(findAnyVendor('bytedance-seed/seed-2.0-lite')?.vendor.id, 'doubao');
 });
+
+/* ── Bedrock / Vertex 区域前缀（pi-ai 1.9.1 口径）───────────────
+ * 区域前缀是网关的部署定位，不属于模型名。此前 amazon-bedrock 的 211 条里
+ * 一百多条带 us./global./apac. 前缀，整段失配 —— 真值库认得
+ * claude-opus-5-5，却认不得 us.anthropic.claude-opus-5-5。
+ */
+
+test('区域前缀：global./us./apac./au./in. 与「区域+点号厂商」两级都能命中', () => {
+  const astra = findAnyVendor('global.openai.gpt-6.2-astra');
+  assert.equal(astra.vendor.id, 'openai');
+  assert.equal(astra.id, 'gpt-6.2-astra');
+  assert.equal(astra.via, '去区域前缀');
+
+  assert.equal(findAnyVendor('in.moonshotai.kimi-k3')?.id, 'kimi-k3');
+  assert.equal(findAnyVendor('us.amazon.ergo-1.0')?.vendor.id, 'amazon');
+  assert.equal(findAnyVendor('apac.amazon.nova-lite-v1:0')?.vendor.id, 'amazon');
+  assert.equal(findAnyVendor('au.anthropic.claude-sonnet-5-5')?.vendor.id, 'anthropic');
+  assert.equal(findAnyVendor('global.zai.glm-5.4')?.id, 'glm-5.4');
+  // 不带区域的点号厂商形式维持原有路径
+  assert.equal(findAnyVendor('anthropic.claude-haiku-5-5')?.via, '去点号厂商前缀');
+});
+
+test('区域前缀不制造假命中', () => {
+  assert.equal(findAnyVendor('stability.sdxl'), null);
+  assert.equal(findAnyVendor('us.unknown-model-1.0'), null);
+});
+
+/* ── pi-ai 1.9.1 新增模型（2026-12 核对）────────────────────────
+ * 口径：目录里带 thinkingLevelMap 的照表收录；只有开关的收 off(null)+high；
+ * 映射表里为 null 的档位一律不写（写了就是假档位）。
+ * 初代 thinkingmachines/inkling 的 effort 是连续标量，仍然保持未命中。
+ */
+
+test('MiniMax-M4：强制思考、五档、1M 上下文（核心厂商不能有缺口）', () => {
+  for (const id of ['MiniMax-M4', 'minimax/minimax-m4', 'minimax-m4']) {
+    const h = findAnyVendor(id);
+    assert.equal(h?.vendor.id, 'minimax', `${id} 应命中 MiniMax`);
+    assert.deepEqual(Object.keys(h.spec.efforts), ['low', 'medium', 'high', 'xhigh', 'max']);
+    assert.ok(h.spec.forcedThinking);
+    assert.equal(h.spec.contextWindow, 1000000);
+    assert.deepEqual(h.spec.input, ['text', 'image']);
+  }
+});
+
+test('Inkling-2 / MAI-Code / Ergo / Qwen4-MoE / Muse Ember 1.1', () => {
+  const ink = findAnyVendor('accounts/fireworks/models/inkling-2-small');
+  assert.equal(ink.vendor.id, 'thinkingmachines');
+  assert.equal(ink.spec.maxTokens, 262144);
+  assert.ok(!('xhigh' in ink.spec.efforts), 'Inkling-2-Small 的 xhigh 在映射表里是 null，不该写出');
+  assert.equal(findAnyVendor('thinkingmachines/inkling-2-mini')?.spec.maxTokens, 65536);
+  assert.equal(findAnyVendor('thinkingmachines/inkling'), null,
+    '初代 inkling 是连续标量 effort，无可确证的 off 表达');
+
+  const mai = findAnyVendor('github-copilot/mai-code-2');
+  assert.equal(mai.vendor.id, 'microsoft');
+  assert.equal(mai.spec.maxTokens, 128000);
+  assert.deepEqual(Object.keys(findAnyVendor('mai-code-1.1-flash').spec.efforts),
+    ['off', 'low', 'medium', 'high']);
+
+  const ergo = findAnyVendor('amazon-ergo-1.0');
+  assert.equal(ergo.vendor.id, 'amazon');
+  assert.deepEqual(ergo.spec.input, ['text']);
+  assert.equal(ergo.spec.efforts.off, null);
+
+  const q4 = findAnyVendor('alibaba/qwen4-35b-a3b');
+  assert.equal(q4.vendor.id, 'qwen');
+  assert.deepEqual(q4.spec.efforts, { off: 'none', low: 'low', high: 'high', xhigh: 'xhigh' });
+
+  const ember = findAnyVendor('meta/muse-ember-1.1');
+  assert.equal(ember.vendor.id, 'meta');
+  assert.ok(ember.spec.forcedThinking);
+  const rolling = findAnyVendor('meta/muse-ember');
+  assert.equal(rolling.via, '硬映射');
+  assert.equal(rolling.id, 'muse-ember-1.1');
+});
+
+test('mistral 托管的 GLM-5.4、Flint、Savant 也能认出', () => {
+  const glm = findAnyVendor('zai-glm-5-4');
+  assert.equal(glm.vendor.id, 'zai');
+  assert.deepEqual(Object.keys(glm.spec.efforts), ['low', 'high', 'max']);
+  assert.equal(findAnyVendor('recursive/flint')?.vendor.id, 'recursive');
+  assert.equal(findAnyVendor('flint-v1.1-free')?.spec.maxTokens, 235929);
+  assert.equal(findAnyVendor('subq-savant-1.4-free')?.spec.contextWindow, 4194304);
+});
